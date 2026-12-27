@@ -41,11 +41,13 @@ def generate(data: PlotInput):
         front_setback_m=3.0, rear_setback_m=1.5, side_setback_m=1.5,
         fsi_base=1.8, seismic_zone="III", boq_rates=RATES,
     )
+    # A cost for a house whose rooms do not fit is meaningless.
+    fits = not any("could not place" in w for w in result.warnings)
     return {
         "status": result.status,
         "warnings": result.warnings,
         "checks": [asdict(r) for r in result.rule_results],
         "drawings": result.svg_files,
-        "boq": asdict(result.boq) if result.boq else None,
+        "boq": asdict(result.boq) if result.boq and fits else None,
         "note": "Preliminary estimate using illustrative rates. Not for construction.",
     }
