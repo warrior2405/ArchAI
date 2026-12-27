@@ -4,8 +4,10 @@ No database, login or LLM. Run from the backend folder:
     uvicorn demo_api:app --reload
 """
 from dataclasses import asdict
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from app.engine.pipeline import run_track_a_pipeline
@@ -19,6 +21,11 @@ class PlotInput(BaseModel):
     length_m: float = Field(12.0, ge=6, le=40)
     bedrooms: int = Field(3, ge=1, le=5)
     bathrooms: int = Field(2, ge=1, le=4)
+
+
+@app.get("/")
+def page():
+    return FileResponse(Path(__file__).with_name("demo.html"))
 
 
 @app.post("/generate")

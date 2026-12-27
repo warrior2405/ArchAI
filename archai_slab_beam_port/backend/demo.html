@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArchAI: plans and estimate</title>
+<style>
+:root{--navy:#16324f;--paper:#eef3f7;--card:#fff;--text:#1b2329;--line:#b9ccdb;--warn:#8a2f22;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--navy:#a9cbe8;--paper:#0f1b27;--card:#172635;--text:#e6edf3;--line:#34506a;--warn:#ffb4a6}}
+body{margin:0 auto;max-width:1000px;padding:24px;background:var(--paper);color:var(--text);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+h1,h2{color:var(--navy);margin:24px 0 8px}
+form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;border:2px solid var(--navy);background:var(--card);padding:16px}
+label{display:grid;gap:4px}
+input,button{font:inherit;padding:8px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+input{width:9em}
+button{background:var(--navy);color:var(--paper);cursor:pointer}
+#message{color:var(--warn);font-weight:600;white-space:pre-line}
+#drawings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px}
+figure{margin:0;border:1px solid var(--line);background:#fff;color:#000;padding:8px}
+img{width:100%;height:auto}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+#total{font-size:1.6em;color:var(--navy)}
+</style>
+</head>
+<body>
+<h1>ArchAI: floor plans and structural estimate</h1>
+<p>For a two-floor house in Ahmedabad with stilt parking. Preliminary only, using illustrative rates. Not for construction.</p>
+<form id="form">
+  <label>Plot width (m)<input name="width_m" type="number" min="6" max="40" step="0.1" value="18" required></label>
+  <label>Plot length (m)<input name="length_m" type="number" min="6" max="40" step="0.1" value="12" required></label>
+  <label>Bedrooms<input name="bedrooms" type="number" min="1" max="5" value="3" required></label>
+  <label>Bathrooms<input name="bathrooms" type="number" min="1" max="4" value="2" required></label>
+  <button>Generate plans</button>
+</form>
+<p id="message" role="status"></p>
+<div id="drawings"></div>
+<div id="estimate"></div>
+<script>
+const form = document.getElementById('form');
+const message = document.getElementById('message');
+const drawings = document.getElementById('drawings');
+const estimate = document.getElementById('estimate');
+const titles = {SITE:'Site plan', FP_GF:'Ground floor', FP_FF:'First floor', FOUND:'Foundation'};
+const rupees = n => '₹' + Math.round(n).toLocaleString('en-IN');
+
+function add(parent, tag, text, cls) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (cls) el.className = cls;
+  parent.appendChild(el);
+  return el;
+}
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = form.querySelector('button');
+  button.disabled = true;
+  message.textContent = 'Generating plans…';
+  drawings.replaceChildren();
+  estimate.replaceChildren();
+  try {
+    const body = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, Number(v)]));
+    const response = await fetch('/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    if (!response.ok) throw new Error('The server returned ' + response.status + '. Check the uvicorn terminal.');
+    show(await response.json());
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+function show(data) {
+  const notes = [...data.warnings];
+  const unplaced = data.warnings.some(w => w.includes('could not place'));
+  if (data.status !== 'success') {
+    data.checks.filter(c => c.severity === 'HALT').forEach(c => notes.push(c.message));
+  }
+  if (unplaced) notes.unshift('Not all rooms fit, so the estimate is hidden. Try a larger plot or fewer rooms.');
+  message.textContent = notes.join('\n');
+
+  for (const [key, svg] of Object.entries(data.drawings)) {
+    const figure = add(drawings, 'figure');
+    add(figure, 'figcaption', titles[key] || key);
+    const img = add(figure, 'img');
+    img.alt = titles[key] || key;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  if (unplaced || !data.boq) return;
+  add(estimate, 'h2', 'Bill of quantities');
+  add(estimate, 'p', 'Estimated structural cost: ' + rupees(data.boq.total_estimate_inr)).id = 'total';
+  const table = add(add(estimate, 'div', undefined, 'scroll'), 'table');
+  const head = add(table, 'tr');
+  ['Item', 'Quantity', 'Unit', 'Rate', 'Amount'].forEach(h => add(head, 'th', h));
+  for (const item of data.boq.items) {
+    const row = add(table, 'tr');
+    add(row, 'td', item.description);
+    add(row, 'td', item.quantity.toLocaleString('en-IN'), 'num');
+    add(row, 'td', item.unit);
+    add(row, 'td', rupees(item.rate_inr), 'num');
+    add(row, 'td', rupees(item.amount_inr), 'num');
+  }
+}
+</script>
+</body>
+</html>
