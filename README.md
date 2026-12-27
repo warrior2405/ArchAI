@@ -21,7 +21,7 @@ Windows PowerShell, with Python 3.13:
 cd archai_slab_beam_port\backend
 py -3.13 -m venv .venv
 .venv\Scripts\activate
-pip install fastapi uvicorn pydantic pydantic-settings sqlalchemy psycopg2-binary pytest requests
+pip install httpx fastapi uvicorn pydantic pydantic-settings sqlalchemy psycopg2-binary pytest requests
 uvicorn demo_api:app --reload
 ```
 
@@ -30,7 +30,7 @@ Open http://127.0.0.1:8000. The demo needs no database server or login.
 ## Test
 
 ```powershell
-python -m pytest tests/test_boq.py -q
+python -m pytest tests/test_boq.py tests/test_demo_api.py -q
 ```
 
 ## How it works
