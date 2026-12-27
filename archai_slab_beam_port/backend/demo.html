@@ -29,6 +29,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 <body>
 <h1>ArchAI: floor plans and structural estimate</h1>
 <p>For a two-floor house in Ahmedabad with stilt parking. Preliminary only, using illustrative rates. Not for construction.</p>
+<label>Language <select id="language"><option value="en">English</option><option value="gu">ગુજરાતી</option><option value="hi">हिन्दी</option></select></label>
 <section id="chat" aria-live="polite"></section>
 <form id="answer"><input id="reply" autocomplete="off" aria-label="Your answer"><button>Send</button></form>
 <h2>Check your details, then generate</h2>
@@ -116,37 +117,56 @@ function show(data) {
   }
 }
 
-const questions = [
-  ['width_m', 'How wide is your plot, in metres? (6 to 40)'],
-  ['length_m', 'How long is your plot, in metres? (6 to 40)'],
-  ['bedrooms', 'How many bedrooms do you need? (1 to 5)'],
-  ['bathrooms', 'How many bathrooms? (1 to 4)'],
-  ['budget', 'What is your total budget, in lakh rupees?']
-];
+const fields = ['width_m', 'length_m', 'bedrooms', 'bathrooms', 'budget'];
+const languages = {
+  en: {hello: 'Hello, I am ArchAI.', retry: 'I could not use that.',
+    done: 'Thank you. Check the details below, change anything that is wrong, then press Generate plans.',
+    ask: ['How wide is your plot, in metres? (6 to 40)', 'How long is your plot, in metres? (6 to 40)', 'How many bedrooms do you need? (1 to 5)', 'How many bathrooms? (1 to 4)', 'What is your total budget, in lakh rupees?']},
+  gu: {hello: 'નમસ્તે, હું ArchAI છું.', retry: 'આ જવાબ સમજાયો નહીં.',
+    done: 'આભાર. નીચેની વિગતો તપાસો, કંઈ ખોટું હોય તો બદલો, પછી Generate plans દબાવો.',
+    ask: ['તમારા પ્લોટની પહોળાઈ કેટલા મીટર છે? (6 થી 40)', 'તમારા પ્લોટની લંબાઈ કેટલા મીટર છે? (6 થી 40)', 'તમારે કેટલા બેડરૂમ જોઈએ છે? (1 થી 5)', 'કેટલા બાથરૂમ જોઈએ? (1 થી 4)', 'તમારું કુલ બજેટ કેટલા લાખ રૂપિયા છે?']},
+  hi: {hello: 'नमस्ते, मैं ArchAI हूँ।', retry: 'यह जवाब समझ नहीं आया।',
+    done: 'धन्यवाद। नीचे दी गई जानकारी जाँचें, कुछ गलत हो तो बदलें, फिर Generate plans दबाएँ।',
+    ask: ['आपके प्लॉट की चौड़ाई कितने मीटर है? (6 से 40)', 'आपके प्लॉट की लंबाई कितने मीटर है? (6 से 40)', 'आपको कितने बेडरूम चाहिए? (1 से 5)', 'कितने बाथरूम चाहिए? (1 से 4)', 'आपका कुल बजट कितने लाख रुपये है?']}
+};
 const chat = document.getElementById('chat');
 const reply = document.getElementById('reply');
+const language = document.getElementById('language');
 let step = 0;
+let words = languages.en;
 const say = (text, cls) => add(chat, 'p', text, cls);
-say('Hello, I am ArchAI. ' + questions[0][1]);
+
+function start() {
+  words = languages[language.value];
+  step = 0;
+  chat.lang = language.value;
+  chat.replaceChildren();
+  say(words.hello + ' ' + words.ask[0]);
+}
+language.addEventListener('change', start);
+start();
+
+// Gujarati and Devanagari digits become 0-9
+const toAscii = text => text.replace(/[\u0AE6-\u0AEF\u0966-\u096F]/g,
+  d => d.charCodeAt(0) - (d >= '\u0AE6' ? 0x0AE6 : 0x0966));
 
 document.getElementById('answer').addEventListener('submit', event => {
   event.preventDefault();
   const text = reply.value.trim();
-  if (!text || step >= questions.length) return;
+  if (!text || step >= fields.length) return;
   say(text, 'you');
   reply.value = '';
-  const field = form.elements[questions[step][0]];
-  const match = text.match(/\d+(\.\d+)?/);
+  const field = form.elements[fields[step]];
+  const match = toAscii(text).match(/\d+(\.\d+)?/);
   const previous = field.value;
   field.value = match ? match[0] : '';
   if (!match || !field.checkValidity()) {
     field.value = previous;
-    say('I could not use that. ' + questions[step][1]);
+    say(words.retry + ' ' + words.ask[step]);
     return;
   }
   step++;
-  say(step < questions.length ? questions[step][1]
-    : 'Thank you. Check the details below, change anything that is wrong, then press Generate plans.');
+  say(step < fields.length ? words.ask[step] : words.done);
 });
 </script>
 </body>
