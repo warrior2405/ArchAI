@@ -1,7 +1,7 @@
 # ArchAI
 
 ![tests](https://github.com/warrior2405/ArchAI/actions/workflows/tests.yml/badge.svg)
-**[Try the live demo](https://YOUR-APP.onrender.com)** (free hosting, so the first load can take about a minute)
+**[Try the live demo](https://https://dashboard.render.com/web/srv-dcoitknlk1mc73f2i0u0/deploys/dep-dcoiue59fdbs738tl1h0?r=2026-12-27%4015%3A30%3A04%7E2026-12-27%4015%3A32%3A56)** (free hosting, so the first load can take about a minute)
 
 Enter a plot size and room count, and get floor plans and a preliminary structural bill of quantities (BOQ) for a two-floor house with stilt parking in Ahmedabad.
 
