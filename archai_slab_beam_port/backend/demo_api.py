@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from app.engine.conflicts import find_conflicts
 from app.engine.layout_options import best_layouts
 from app.engine.pipeline import run_track_a_pipeline
 from app.engine.svg_generator import generate_floor_plan, generate_site_plan
@@ -30,11 +31,23 @@ class PlotInput(BaseModel):
     utility: int = Field(0, ge=0, le=1)  # Q39
     study: int = Field(0, ge=0, le=1)  # Q40
     store: int = Field(0, ge=0, le=1)  # Q41
+    budget: float = Field(45, gt=0)  # lakh rupees
+    people: int = Field(4, ge=1, le=20)  # Q3
+    growth: int = Field(1, ge=0, le=1)  # Q7
+    road: int = Field(0, ge=0, le=3)  # Q21: N, E, S, W
+    open_kitchen: int = Field(0, ge=0, le=1)  # Q36
+    daily_cooking: int = Field(0, ge=0, le=1)  # Q51
+    vastu: int = Field(1, ge=0, le=2)  # Q63
 
 
 def front_setback(data: PlotInput) -> float:
     # High garden priority keeps 1.5 m more open at the front (demo assumption).
     return 4.5 if data.outdoor == 3 else 3.0
+
+
+@app.get("/questions.js")
+def questions():
+    return FileResponse(Path(__file__).with_name("questions.js"))
 
 
 @app.get("/")
@@ -97,6 +110,7 @@ def generate(data: PlotInput):
         )
     return {
         "options": options,
+        "conflicts": find_conflicts(data, result.built_up_area_sqm),
         "suggestion": None if fits else suggest_rooms(data),
         "status": result.status,
         "warnings": result.warnings,

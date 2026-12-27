@@ -62,7 +62,18 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <label>Utility room<select name="utility"><option value="1">Yes</option><option value="0" selected>No</option></select></label>
   <label>Study<select name="study"><option value="1">Yes</option><option value="0" selected>No</option></select></label>
   <label>Storeroom<select name="store"><option value="1">Yes</option><option value="0" selected>No</option></select></label>
+  <label>Family members<input name="people" type="number" min="1" max="20" value="4" required></label>
+  <label>Family may grow<select name="growth"><option value="0">No</option><option value="1" selected>Yes</option></select></label>
+  <label>Road faces<select name="road"><option value="0" selected>North</option><option value="1">East</option><option value="2">South</option><option value="3">West</option></select></label>
+  <label>Open kitchen<select name="open_kitchen"><option value="0" selected>No</option><option value="1">Yes</option></select></label>
+  <label>Daily full cooking<select name="daily_cooking"><option value="0" selected>No</option><option value="1">Yes</option></select></label>
+  <label>Vastu<select name="vastu"><option value="0">Not important</option><option value="1" selected>General</option><option value="2">Strict</option></select></label>
 </form>
+</details>
+<details><summary>All 107 questions from the ArchAI question bank</summary>
+<p>Optional. Answers are saved in this browser. Most are recorded for the design brief and do not change the drawings yet.</p>
+<div id="bank"></div>
+<button type="button" id="save">Download my answers</button>
 </details>
 <button id="go" form="form">Generate plans</button>
 <p id="message" role="status"></p>
@@ -107,7 +118,7 @@ form.addEventListener('submit', async event => {
 });
 
 function show(data) {
-  const notes = [...data.warnings];
+  const notes = [...data.warnings, ...data.conflicts];
   const unplaced = data.warnings.some(w => w.includes('could not place'));
   if (data.status !== 'success') {
     data.checks.filter(c => c.severity === 'HALT').forEach(c => notes.push(c.message));
@@ -175,6 +186,7 @@ const languages = {
     ask: ['आपके प्लॉट की चौड़ाई कितने मीटर है? (6 से 40)', 'आपके प्लॉट की लंबाई कितने मीटर है? (6 से 40)', 'आपको कितने बेडरूम चाहिए? (1 से 5)', 'कितने बाथरूम चाहिए? (1 से 4)', 'आपका कुल बजट कितने लाख रुपये है?']}
 };
 const extra = [{"field": "cars", "q": 43, "en": "Parking — this one affects the structure, so let's nail it down. Do you need covered parking, and for how many vehicles? Also — any two-wheelers that need covered parking? (One car needs roughly 9×18 ft of space, including turning room.) (0, 1, 2)", "hi": "पार्किंग — यह स्ट्रक्चर को प्रभावित करता है, इसलिए इसे अभी तय करना होगा। क्या आपको कवर्ड पार्किंग चाहिए, और कितनी गाड़ियों के लिए? दोपहिया गाड़ियों के लिए भी? (एक कार के लिए मुड़ने की जगह समेत लगभग 9×18 फ़ीट चाहिए।) (0, 1, 2)", "gu": "પાર્કિંગ — સ્ટ્રક્ચર ઉપર અસર — અત્યારે નક્કી. ઢાંકેલ પાર્કિંગ જોઈએ? કેટલી ગાડી? ટૂ-વ્હીલર? (1 ગાડી = આશરે 9×18 ફૂટ ફ.) (0, 1, 2)"}, {"field": "outdoor", "q": 53, "en": "Outdoor space — balconies, a garden, a sit-out area. How important is this to you? 1 = Not important — I'll use every sqft inside 3 = A nice balcony is good but not essential 5 = I need outdoor connection — morning chai on the balcony, garden for the kids, evening sit-out is non-negotiable (1 low, 2 medium, 3 high)", "hi": "बाहरी जगह — बालकनी, बगीचा, बैठने की जगह। यह आपके लिए कितना ज़रूरी है? 1 से 5 में बताएं। (1 low, 2 medium, 3 high)", "gu": "Outdoor — balcony, garden, sit-out. 1-5. (1 low, 2 medium, 3 high)"}, {"field": "dining", "q": 37, "en": "Dining area — do you want it as a separate defined room, or combined with the living room? Most Indian families combine them — it makes the space feel larger and more flexible. (yes = separate, no = combined)", "hi": "खाने की जगह — क्या अलग डाइनिंग रूम हो, या लिविंग रूम के साथ मिला हुआ? ज़्यादातर भारतीय परिवार मिला-जुला रखते हैं — जगह बड़ी लगती है। (yes = separate, no = combined)", "gu": "ભોજન ઘર — શું અલગ ડાઈનિંગ રૂમ હોય, કે લિવિંગ સાથે ભળ્યું? મોટા ભાગના પરિવારો ભેગું રાખે — જગ્યા મોટી લાગે. (yes = separate, no = combined)"}, {"field": "pooja", "q": 38, "en": "Do you want a dedicated pooja room or prayer space in your home? Even a small alcove or a dedicated corner works — but a proper room with its own door is something many families feel strongly about. (yes / no)", "hi": "क्या आप घर में एक पूजा कक्ष या प्रार्थना कोना चाहते हैं? एक छोटा सा नुक्कड़ भी काम आ सकता है — लेकिन दरवाज़े वाला पूरा कमरा कई परिवारों के लिए ज़रूरी होता है। (yes / no)", "gu": "ઘરમાં પૂજા ઓરડો કે પ્રાર્થના ખૂણો જોઈએ? એક નાની જગ્યા પણ ચાલે — પણ ઘણા પરિવારો માટે દરવાજો વાળો અલગ ઓરડો ખૂબ ઉપયોગી. (yes / no)"}, {"field": "utility", "q": 39, "en": "Do you want a utility area — a separate space for the washing machine, drying area, and maybe ironing? It doesn't have to be a big room. Even a 6×8 ft corner makes a huge difference to daily life. (yes / no)", "hi": "क्या आप एक यूटिलिटी एरिया चाहते हैं — वाशिंग मशीन, कपड़े सुखाने और प्रेस करने के लिए? बड़ा कमरा नहीं चाहिए। 6×8 फ़ीट का एक कोना भी रोज़ाना की ज़िंदगी में बहुत फर्क करता है। (yes / no)", "gu": "શું ઉપયોગ ઓરડો જોઈએ — વૉશિંગ મશીન, કપડાં સૂકવવા, ઇસ્ત્રી? મોટો ઓરડો નહિ. 6×8 ફૂટ ખૂણો પણ રોજ-રોજ ખૂબ ઉપયોગી. (yes / no)"}, {"field": "study", "q": 40, "en": "Do you want a dedicated study or home office — a room with a door you can close for calls and focused work? Even if not everyone works from home now, a study room is one of the most versatile spaces in a home. Kids use it, guests use it, and it doubles as a library or quiet corner. (yes / no)", "hi": "क्या आप एक अलग स्टडी रूम या होम ऑफिस चाहते हैं — एक कमरा जहाँ दरवाज़ा बंद करके शांति से काम कर सकें? यह सबसे versatile कमरा होता है — बच्चे पढ़ते हैं, मेहमान रहते हैं, और शांत कोना मिलता है। (yes / no)", "gu": "ડૅડિકેટેડ સ્ટડી કે હોમ ઑફિસ જોઈએ — દરવાજો બંધ કરીને ધ્યાન-કેન્દ્રિત કામ? આ ઘરનો સૌથી flexible ઓરડો — બાળકો ભણે, મહેમાન રહે, શાંત ખૂણો. (yes / no)"}, {"field": "store", "q": 41, "en": "Do you want a storeroom — for suitcases, seasonal items, tools, and things you don't use daily but can't throw away? Most families say they don't need one — and then wish they had one within a year of moving in. (yes / no)", "hi": "क्या आप एक स्टोर रूम चाहते हैं — सूटकेस, मौसमी सामान, और रोज़ काम न आने वाली चीज़ों के लिए? ज़्यादातर परिवार कहते हैं ज़रूरत नहीं — और एक साल बाद पछताते हैं। (yes / no)", "gu": "સ્ટોર રૂમ જોઈએ — સૂટકેસ, સીઝનલ વસ્તુઓ, ઓઝારો? ઘણા કહે છે નહીં — અને ઘરમાં ગયા પછી ઈચ્છે છે. (yes / no)"}];
+extra.push(...[{"field": "people", "q": 3, "en": "How many people will live in this home? (number)", "hi": "How many people will live in this home? (number)", "gu": "How many people will live in this home? (number)"}, {"field": "growth", "q": 7, "en": "Are you planning to have children, or do you expect your family size to grow in the next 5–10 years? (yes / no)", "hi": "Are you planning to have children, or do you expect your family size to grow in the next 5–10 years? (yes / no)", "gu": "Are you planning to have children, or do you expect your family size to grow in the next 5–10 years? (yes / no)"}, {"field": "road", "q": 21, "en": "Which direction does the main entrance / road face? (which side of your plot faces the road) (0 North, 1 East, 2 South, 3 West)", "hi": "आपके प्लॉट का कौन सा हिस्सा मेन रोड की तरफ है? उत्तर, दक्षिण, पूर्व, या पश्चिम? (अगर याद नहीं है, तो सोचें — सूरज जहाँ से उगता है वो पूर्व दिशा है।) (0 North, 1 East, 2 South, 3 West)", "gu": "તમારા પ્લોટની કઈ બાજુ મુખ્ય રસ્તા તરફ છે? ઉત્તર, દક્ષિણ, પૂર્વ, કે પશ્ચિમ? (ખ્યાલ ન હોય તો — સૂરજ જ્યાંથી ઊગે એ પૂર્વ દિશા છે.) (0 North, 1 East, 2 South, 3 West)"}, {"field": "open_kitchen", "q": 36, "en": "Do you want a separate kitchen or an open kitchen connected to the dining/living area? (yes = open, no = separate)", "hi": "रसोई का तरीका — यह एक असली जीवनशैली का सवाल है। क्या आप बंद रसोई चाहते हैं — दरवाज़े वाला अलग कमरा? या ओपन किचन — जो लिविंग या डाइनिंग से जुड़ा हो? दोनों ठीक हैं — बस यह आपकी खाना पकाने की आदतों पर निर्भर करता है। (yes = open, no = separate)", "gu": "રસોઈ શૈલી — આ ખરેખર જીવનશૈલીનો સવાલ છે. શું તમારે બંધ રસોઈ જોઈએ — દરવાજો વાળો અલગ ઓરડો? અથવા ઓપન કિચન — જે લિવિંગ કે ડાઈનિંગ સાથે ભળ્યું હોય? બંને ઠીક છે — ફક્ત તમારી રસોઈ ટેવ ઉપર નિર્ભર. (yes = open, no = separate)"}, {"field": "daily_cooking", "q": 51, "en": "Do you cook elaborate meals daily, or is the kitchen more for quick meals? (yes = daily full meals, no = quick meals)", "hi": "खाने के बारे में बताइए। क्या यह एक 'पूरी रसोई' वाला घर है — रोज़ दाल-सब्ज़ी-रोटी, प्रेशर कुकर, त्योहारों पर तले-भुने पकवान? या ज़्यादातर जल्दी खाना — टोस्ट, अंडे, गर्म करना? इससे किचन का साइज़, वेंटिलेशन, और काउंटर की जगह तय होती है। (yes = daily full meals, no = quick meals)", "gu": "રસોઈ style: SERIOUS — રોज dal-sabzi-roti, pressure cooker, festival fry? QUICK — toast, eggs, reheat? Kitchen size, ventilation, counter — {sdepends. (yes = daily full meals, no = quick meals)"}, {"field": "vastu", "q": 63, "en": "Is Vastu Shastra important to your family? (strict compliance, general guidance, or not important) (0 not important, 1 general, 2 strict)", "hi": "वास्तु शास्त्र — कितना ज़रूरी? कड़ा: हर चीज़ वास्तु के अनुसार। सामान्य: जहाँ व्यावहारिक हो। ज़रूरी नहीं: सिर्फ फंक्शन। (0 not important, 1 general, 2 strict)", "gu": "Vastu — strict / general / not important? (0 not important, 1 general, 2 strict)"}]);
 for (const item of extra) {
   fields.push(item.field);
   for (const code of ['en', 'hi', 'gu']) languages[code].ask.push('Q' + item.q + '. ' + item[code]);
@@ -221,6 +233,39 @@ document.getElementById('answer').addEventListener('submit', event => {
   step++;
   say(step < fields.length ? words.ask[step] : words.done);
 });
+</script>
+<script src="/questions.js"></script>
+<script>
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem('archai-answers')) || {}; } catch {}
+function drawBank() {
+  const bank = document.getElementById('bank');
+  bank.replaceChildren();
+  let block = '', group;
+  for (const q of window.QUESTIONS) {
+    if (q.block !== block) {
+      block = q.block;
+      group = add(bank, 'details');
+      add(group, 'summary', block);
+    }
+    const label = add(group, 'label', 'Q' + q.n + '. ' + (q[language.value] || q.en));
+    const input = add(label, 'input');
+    input.value = saved[q.n] || '';
+    input.oninput = () => {
+      saved[q.n] = input.value;
+      try { localStorage.setItem('archai-answers', JSON.stringify(saved)); } catch {}
+    };
+  }
+}
+language.addEventListener('change', drawBank);
+drawBank();
+document.getElementById('save').onclick = () => {
+  const rows = window.QUESTIONS.filter(q => saved[q.n]).map(q => ({question: q.n, text: q.en, answer: saved[q.n]}));
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(rows, null, 2)], {type: 'application/json'}));
+  link.download = 'archai-answers.json';
+  link.click();
+};
 </script>
 <dialog id="zoom"><img alt=""></dialog>
 <script>

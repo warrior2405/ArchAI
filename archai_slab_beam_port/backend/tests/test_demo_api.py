@@ -53,3 +53,15 @@ def test_question_answers_change_the_plans():
     assert "Lawn / garden" in data["drawings"]["SITE"]
     assert "Car 2" in data["drawings"]["SITE"]
     assert data["drawings"]["FP_FF"] != base["drawings"]["FP_FF"]
+
+
+def test_conflict_rules_fire():
+    body = {"budget": 10, "open_kitchen": 1, "daily_cooking": 1, "vastu": 2, "road": 2}
+    text = " ".join(client.post("/generate", json=body).json()["conflicts"])
+    for code in ("CONF_BUD_001", "CONF_LOG_007", "CONF_VAS_001"):
+        assert code in text
+
+
+def test_all_questions_are_served():
+    text = client.get("/questions.js").text
+    assert text.count('"n":') == 107
