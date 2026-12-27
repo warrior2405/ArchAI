@@ -18,8 +18,20 @@ window.editPlan = function (box, plan) {
     return el;
   };
   html('h2', 'Edit the first floor');
-  html('p', 'Drag a room to move it. Drag its corner square to resize. Red means it overlaps another room or is below the minimum size.');
+  html('p', 'Drag a room to move it. Drag its corner square to resize. To add a door or window, press its button and click near a wall; click it again to remove it. Red means it overlaps another room or is below the minimum size.');
   const svg = make(box, 'svg', {viewBox: `-0.5 -0.5 ${plan.width + 1} ${plan.length + 1}`, style: 'width:100%;background:#fff;touch-action:none;user-select:none;border-radius:10px'});
+  let tool = null;
+  const widths = {door: 0.9, window: 1.2};
+  const buttons = ['door', 'window'].map(kind => {
+    const b = html('button', 'Add ' + kind);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => {
+      tool = tool === kind ? null : kind;
+      buttons.forEach(x => x.setAttribute('aria-pressed', String(x.textContent === 'Add ' + tool)));
+    };
+    return b;
+  });
   const status = html('p');
   const download = html('button', 'Download edited plan');
   let drag = null;
@@ -40,12 +52,36 @@ window.editPlan = function (box, plan) {
       make(svg, 'text', {...label, y: r.y + r.h / 2 + 0.4}, `${r.w.toFixed(1)} × ${r.h.toFixed(1)} m`);
       make(svg, 'rect', {x: r.x + r.w - 0.4, y: r.y + r.h - 0.4, width: 0.4, height: 0.4, fill: '#1d6fa5', 'data-size': i, style: 'cursor:nwse-resize'});
     });
+    rooms.forEach((r, i) => (r.openings || []).forEach((o, j) => {
+      const flat = o.side === 'top' || o.side === 'bottom';
+      const length = flat ? r.w : r.h, size = Math.min(widths[o.kind], length);
+      const start = Math.min(Math.max(o.at * length - size / 2, 0), length - size);
+      const x = flat ? r.x + start : r.x + (o.side === 'right' ? r.w : 0);
+      const y = flat ? r.y + (o.side === 'bottom' ? r.h : 0) : r.y + start;
+      make(svg, 'line', {x1: x, y1: y, x2: x + (flat ? size : 0), y2: y + (flat ? 0 : size),
+        stroke: o.kind === 'door' ? '#b5541c' : '#2aa7d8', 'stroke-width': 0.18, 'data-opening': i + ':' + j, style: 'cursor:pointer'});
+    }));
     status.textContent = `Total room area ${total.toFixed(1)} sq m. ` + (problems ? `${problems} room(s) need attention.` : 'No overlaps or undersized rooms.');
   }
 
   const point = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
   svg.onpointerdown = e => {
-    const {move, size} = e.target.dataset;
+    const {move, size, opening} = e.target.dataset;
+    if (opening !== undefined) {  // click an opening to remove it
+      const [i, j] = opening.split(':').map(Number);
+      rooms[i].openings.splice(j, 1);
+      draw();
+      return;
+    }
+    if (tool && (move !== undefined || size !== undefined)) {  // place on the nearest wall
+      const r = rooms[move ?? size], p = point(e);
+      const [side] = Object.entries({top: p.y - r.y, bottom: r.y + r.h - p.y, left: p.x - r.x, right: r.x + r.w - p.x})
+        .sort((a, b) => a[1] - b[1])[0];
+      const at = side === 'top' || side === 'bottom' ? (p.x - r.x) / r.w : (p.y - r.y) / r.h;
+      (r.openings ||= []).push({kind: tool, side, at});
+      draw();
+      return;
+    }
     if (move === undefined && size === undefined) return;
     const room = rooms[move ?? size];
     drag = {room, resize: size !== undefined, start: point(e), from: {...room}};
