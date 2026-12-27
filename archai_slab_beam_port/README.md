@@ -35,6 +35,9 @@ Postgres 16 instance, verified with the golden project fixture (Raju's
 compute correctly (`plot_area_sqm = 216`, `budget_inr = 4500000`). The
 migration's `upgrade()`/`downgrade()` round-trip was also verified.
 
+### What works:
+- Guided questions in English, Gujarati and Hindi, with a budget warning
+
 ### Local setup
 
 ```bash

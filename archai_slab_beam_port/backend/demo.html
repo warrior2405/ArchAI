@@ -15,7 +15,7 @@ input,button{font:inherit;padding:8px;border:1px solid var(--line);background:va
 input{width:9em}
 button{background:var(--navy);color:var(--paper);cursor:pointer}
 #message{color:var(--warn);font-weight:600;white-space:pre-line}
-#drawings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px}
+.grid,#drawings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px}
 figure{margin:0;border:1px solid var(--line);background:#fff;color:#000;padding:8px}
 img{width:100%;height:auto}
 .scroll{overflow-x:auto}
@@ -42,6 +42,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <button>Generate plans</button>
 </form>
 <p id="message" role="status"></p>
+<div id="options"></div>
 <div id="drawings"></div>
 <div id="estimate"></div>
 <script>
@@ -49,6 +50,7 @@ const form = document.getElementById('form');
 const message = document.getElementById('message');
 const drawings = document.getElementById('drawings');
 const estimate = document.getElementById('estimate');
+const options = document.getElementById('options');
 const titles = {SITE:'Site plan', FP_GF:'Ground floor', FP_FF:'First floor', FOUND:'Foundation'};
 const rupees = n => '₹' + Math.round(n).toLocaleString('en-IN');
 
@@ -67,6 +69,7 @@ form.addEventListener('submit', async event => {
   message.textContent = 'Generating plans…';
   drawings.replaceChildren();
   estimate.replaceChildren();
+  options.replaceChildren();
   try {
     const body = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, Number(v)]));
     const response = await fetch('/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
@@ -86,6 +89,11 @@ function show(data) {
     data.checks.filter(c => c.severity === 'HALT').forEach(c => notes.push(c.message));
   }
   if (unplaced) notes.unshift('Not all rooms fit, so the estimate is hidden. Try a larger plot or fewer rooms.');
+  if (unplaced) {
+    const s = data.suggestion;
+    notes.splice(1, 0, s ? 'What fits on this plot: ' + s.bedrooms + ' bedroom(s) and ' + s.bathrooms + ' bathroom(s).'
+      : 'This plot is too small for this layout.');
+  }
   const budget = Number(form.elements.budget.value) * 100000;
   if (!unplaced && data.boq && data.boq.total_estimate_inr > 0.45 * budget) {
     const share = Math.round(100 * data.boq.total_estimate_inr / budget);
@@ -99,6 +107,19 @@ function show(data) {
     const img = add(figure, 'img');
     img.alt = titles[key] || key;
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  if (data.options.length) {
+    add(options, 'h2', 'First floor options, checked against layout rules');
+    const grid = add(options, 'div', undefined, 'grid');
+    for (const option of data.options) {
+      const figure = add(grid, 'figure');
+      add(figure, 'figcaption', option.name + ': ' + option.score + ' of ' + option.checks.length + ' rules met');
+      const img = add(figure, 'img');
+      img.alt = option.name;
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(option.drawing);
+      option.checks.forEach(c => add(figure, 'div', (c.passed ? '✓ ' : '✗ ') + c.rule));
+    }
   }
 
   if (unplaced || !data.boq) return;

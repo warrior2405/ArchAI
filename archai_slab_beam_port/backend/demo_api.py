@@ -10,7 +10,9 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from app.engine.layout_options import best_layouts
 from app.engine.pipeline import run_track_a_pipeline
+from app.engine.svg_generator import generate_floor_plan
 from scripts.seed_boq_rates import RATES
 
 app = FastAPI(title="ArchAI demo")
@@ -28,22 +30,52 @@ def page():
     return FileResponse(Path(__file__).with_name("demo.html"))
 
 
-@app.post("/generate")
-def generate(data: PlotInput):
-    upp = {
+def make_upp(data: PlotInput):
+    return {
         "plot": {"width_m": data.width_m, "length_m": data.length_m, "sbc_kpa": 150},
         "building": {"floor_count": 2, "provision_extra_floor": True},
         "rooms": {"bedroom_count": data.bedrooms, "bathroom_count": data.bathrooms},
         "parking": {"type": "stilt"},
     }
-    result = run_track_a_pipeline(
-        upp=upp, city="Ahmedabad",
+
+
+def run(data: PlotInput):
+    return run_track_a_pipeline(
+        upp=make_upp(data), city="Ahmedabad",
         front_setback_m=3.0, rear_setback_m=1.5, side_setback_m=1.5,
         fsi_base=1.8, seismic_zone="III", boq_rates=RATES,
     )
+
+
+def rooms_fit(result) -> bool:
+    return not any("could not place" in w for w in result.warnings)
+
+
+def suggest_rooms(data: PlotInput):
+    """Largest room count on the same plot that fits, dropping bedrooms first."""
+    for bathrooms in range(data.bathrooms, 0, -1):
+        for bedrooms in range(data.bedrooms, 0, -1):
+            option = data.model_copy(update={"bedrooms": bedrooms, "bathrooms": bathrooms})
+            result = run(option)
+            if result.status == "success" and rooms_fit(result):
+                return {"bedrooms": bedrooms, "bathrooms": bathrooms}
+    return None
+
+
+@app.post("/generate")
+def generate(data: PlotInput):
+    result = run(data)
     # A cost for a house whose rooms do not fit is meaningless.
-    fits = not any("could not place" in w for w in result.warnings)
+    fits = rooms_fit(result)
+    options = []
+    if fits and result.status == "success":
+        for score, layout, checks in best_layouts(result.grid, make_upp(data)):
+            name = f"Option {len(options) + 1}"
+            svg = generate_floor_plan(result.grid, layout, name, "FP_FF", "ArchAI Project")
+            options.append({"name": name, "score": score, "checks": checks, "drawing": svg})
     return {
+        "options": options,
+        "suggestion": None if fits else suggest_rooms(data),
         "status": result.status,
         "warnings": result.warnings,
         "checks": [asdict(r) for r in result.rule_results],

@@ -25,3 +25,23 @@ def test_out_of_range_plot_is_rejected():
 
 def test_home_page_loads():
     assert client.get("/").status_code == 200
+
+
+def test_suggests_rooms_that_fit():
+    body = {"width_m": 15, "length_m": 10, "bedrooms": 2, "bathrooms": 2}
+    suggestion = client.post("/generate", json=body).json()["suggestion"]
+    assert suggestion
+    retry = client.post("/generate", json={**body, **suggestion}).json()
+    assert retry["boq"] is not None
+
+
+def test_no_suggestion_when_rooms_already_fit():
+    assert client.post("/generate", json={}).json()["suggestion"] is None
+
+
+def test_layout_options_are_ranked_and_checked():
+    options = client.post("/generate", json={}).json()["options"]
+    assert options
+    scores = [o["score"] for o in options]
+    assert scores == sorted(scores, reverse=True)
+    assert all(o["score"] == sum(c["passed"] for c in o["checks"]) for o in options)
