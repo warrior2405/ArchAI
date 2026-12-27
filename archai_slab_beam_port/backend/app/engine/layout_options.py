@@ -34,6 +34,10 @@ def check_layout(layout) -> list[dict]:
         ("Kitchen is away from the master bedroom", not next_to("kitchen", "master_bedroom")),
         ("Master bedroom is away from the staircase", not next_to("master_bedroom", "staircase")),
     ]
+    if "dining" not in rooms:
+        rules = [r for r in rules if "dining" not in r[0]]
+    if "pooja" in rooms:
+        rules.append(("Pooja room in north-east side (Vastu)", zone("pooja", {"NE", "N", "E"})))
     return [{"rule": name, "passed": bool(ok)} for name, ok in rules]
 
 

@@ -45,3 +45,11 @@ def test_layout_options_are_ranked_and_checked():
     scores = [o["score"] for o in options]
     assert scores == sorted(scores, reverse=True)
     assert all(o["score"] == sum(c["passed"] for c in o["checks"]) for o in options)
+
+
+def test_question_answers_change_the_plans():
+    base = client.post("/generate", json={}).json()
+    data = client.post("/generate", json={"pooja": 1, "outdoor": 3, "cars": 2}).json()
+    assert "Lawn / garden" in data["drawings"]["SITE"]
+    assert "Car 2" in data["drawings"]["SITE"]
+    assert data["drawings"]["FP_FF"] != base["drawings"]["FP_FF"]

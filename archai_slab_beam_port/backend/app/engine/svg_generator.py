@@ -93,6 +93,7 @@ def generate_site_plan(
     plot_width_m: float, plot_length_m: float,
     front_setback_m: float, rear_setback_m: float, side_setback_m: float,
     project_name: str = "ArchAI Project",
+    garden: bool = False, cars: int = 0,
 ) -> str:
     """SITE.svg — Ch8.10.1: plot boundary, setbacks, building footprint
     outline, north arrow, dimensions, scale 1:200."""
@@ -113,6 +114,17 @@ def generate_site_plan(
     bl = plot_l_px - _m(front_setback_m) - _m(rear_setback_m)
     parts.append(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bl}" '
                  f'fill="#f0f0f0" stroke="black" stroke-width="0.75" stroke-dasharray="4,3"/>')
+
+    if garden:
+        front = _m(front_setback_m)
+        parts.append(f'<rect x="{ox}" y="{by + bl}" width="{plot_w_px}" height="{front}" fill="#cde8c2"/>'
+                     f'<text x="{ox + plot_w_px / 2}" y="{by + bl + front / 2}" text-anchor="middle" font-size="12">Lawn / garden</text>')
+    for i in range(cars):  # 2.7 m x 5.4 m bay (9 x 18 ft, Q43)
+        x = bx + _m(0.3 + i * 3.0)
+        if x + _m(2.7) <= bx + bw and _m(5.4) <= bl:
+            y = by + bl - _m(5.4)
+            parts.append(f'<rect x="{x}" y="{y}" width="{_m(2.7)}" height="{_m(5.4)}" fill="none" stroke="black"/>'
+                         f'<text x="{x + _m(1.35)}" y="{y + _m(2.7)}" text-anchor="middle" font-size="11">Car {i + 1}</text>')
 
     parts.append(_dimension_line(ox, oy, ox + plot_w_px, oy, f"{plot_width_m}m"))
     parts.append(_dimension_line(ox, oy, ox, oy + plot_l_px, f"{plot_length_m}m"))

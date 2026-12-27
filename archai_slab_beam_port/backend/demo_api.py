@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from app.engine.layout_options import best_layouts
 from app.engine.pipeline import run_track_a_pipeline
-from app.engine.svg_generator import generate_floor_plan
+from app.engine.svg_generator import generate_floor_plan, generate_site_plan
 from scripts.seed_boq_rates import RATES
 
 app = FastAPI(title="ArchAI demo")
@@ -23,6 +23,18 @@ class PlotInput(BaseModel):
     length_m: float = Field(12.0, ge=6, le=40)
     bedrooms: int = Field(3, ge=1, le=5)
     bathrooms: int = Field(2, ge=1, le=4)
+    cars: int = Field(1, ge=0, le=2)  # Q43
+    outdoor: int = Field(1, ge=1, le=3)  # Q53
+    dining: int = Field(1, ge=0, le=1)  # Q37, 1 = separate
+    pooja: int = Field(0, ge=0, le=1)  # Q38
+    utility: int = Field(0, ge=0, le=1)  # Q39
+    study: int = Field(0, ge=0, le=1)  # Q40
+    store: int = Field(0, ge=0, le=1)  # Q41
+
+
+def front_setback(data: PlotInput) -> float:
+    # High garden priority keeps 1.5 m more open at the front (demo assumption).
+    return 4.5 if data.outdoor == 3 else 3.0
 
 
 @app.get("/")
@@ -34,15 +46,20 @@ def make_upp(data: PlotInput):
     return {
         "plot": {"width_m": data.width_m, "length_m": data.length_m, "sbc_kpa": 150},
         "building": {"floor_count": 2, "provision_extra_floor": True},
-        "rooms": {"bedroom_count": data.bedrooms, "bathroom_count": data.bathrooms},
-        "parking": {"type": "stilt"},
+        "rooms": {
+            "bedroom_count": data.bedrooms, "bathroom_count": data.bathrooms,
+            "dining": {"combined_with_living": not data.dining},
+            "has_pooja_room": bool(data.pooja), "has_utility": bool(data.utility),
+            "has_study": bool(data.study), "has_store": bool(data.store),
+        },
+        "parking": {"type": "stilt" if data.cars else "none", "car_count": data.cars},
     }
 
 
 def run(data: PlotInput):
     return run_track_a_pipeline(
         upp=make_upp(data), city="Ahmedabad",
-        front_setback_m=3.0, rear_setback_m=1.5, side_setback_m=1.5,
+        front_setback_m=front_setback(data), rear_setback_m=1.5, side_setback_m=1.5,
         fsi_base=1.8, seismic_zone="III", boq_rates=RATES,
     )
 
@@ -68,11 +85,16 @@ def generate(data: PlotInput):
     # A cost for a house whose rooms do not fit is meaningless.
     fits = rooms_fit(result)
     options = []
-    if fits and result.status == "success":
+    if fits and result.status == "success" and data.cars:
         for score, layout, checks in best_layouts(result.grid, make_upp(data)):
             name = f"Option {len(options) + 1}"
             svg = generate_floor_plan(result.grid, layout, name, "FP_FF", "ArchAI Project")
             options.append({"name": name, "score": score, "checks": checks, "drawing": svg})
+    if "SITE" in result.svg_files:
+        result.svg_files["SITE"] = generate_site_plan(
+            data.width_m, data.length_m, front_setback(data), 1.5, 1.5, "ArchAI Project",
+            garden=data.outdoor > 1, cars=data.cars,
+        )
     return {
         "options": options,
         "suggestion": None if fits else suggest_rooms(data),
