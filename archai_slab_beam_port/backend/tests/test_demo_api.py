@@ -65,3 +65,10 @@ def test_conflict_rules_fire():
 def test_all_questions_are_served():
     text = client.get("/questions.js").text
     assert text.count('"n":') == 107
+
+
+def test_editor_gets_room_coordinates():
+    plan = client.post("/generate", json={}).json()["plan"]
+    assert plan["rooms"]
+    assert all(r["x"] >= -0.01 and r["x"] + r["w"] <= plan["width"] + 0.01 for r in plan["rooms"])
+    assert client.get("/editor.js").status_code == 200

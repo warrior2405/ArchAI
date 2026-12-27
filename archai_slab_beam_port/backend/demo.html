@@ -77,6 +77,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 </details>
 <button id="go" form="form">Generate plans</button>
 <p id="message" role="status"></p>
+<div id="editor"></div>
 <div id="options"></div>
 <div id="drawings"></div>
 <div id="estimate"></div>
@@ -105,6 +106,7 @@ form.addEventListener('submit', async event => {
   drawings.replaceChildren();
   estimate.replaceChildren();
   options.replaceChildren();
+  document.getElementById('editor').replaceChildren();
   try {
     const body = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, Number(v)]));
     const response = await fetch('/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
@@ -143,6 +145,8 @@ function show(data) {
     img.alt = titles[key] || key;
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
+
+  editPlan(document.getElementById('editor'), data.plan);
 
   if (data.options.length) {
     add(options, 'h2', 'First floor options, checked against layout rules');
@@ -234,6 +238,7 @@ document.getElementById('answer').addEventListener('submit', event => {
   say(step < fields.length ? words.ask[step] : words.done);
 });
 </script>
+<script src="/editor.js"></script>
 <script src="/questions.js"></script>
 <script>
 let saved = {};

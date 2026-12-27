@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from app.engine.conflicts import find_conflicts
 from app.engine.layout_options import best_layouts
+from app.engine.room_layout import MIN_AREA_SQM
 from app.engine.pipeline import run_track_a_pipeline
 from app.engine.svg_generator import generate_floor_plan, generate_site_plan
 from scripts.seed_boq_rates import RATES
@@ -48,6 +49,11 @@ def front_setback(data: PlotInput) -> float:
 @app.get("/questions.js")
 def questions():
     return FileResponse(Path(__file__).with_name("questions.js"))
+
+
+@app.get("/editor.js")
+def editor():
+    return FileResponse(Path(__file__).with_name("editor.js"))
 
 
 @app.get("/")
@@ -108,7 +114,15 @@ def generate(data: PlotInput):
             data.width_m, data.length_m, front_setback(data), 1.5, 1.5, "ArchAI Project",
             garden=data.outdoor > 1, cars=data.cars,
         )
+    plan = None
+    if result.status == "success" and result.ff_layout:
+        g = result.grid
+        plan = {"width": g.buildable_w, "length": g.buildable_l, "rooms": [
+            {"name": r.room_type, "x": r.x_min - g.origin_x, "y": r.y_min - g.origin_y,
+             "w": r.x_max - r.x_min, "h": r.y_max - r.y_min, "min": MIN_AREA_SQM.get(r.room_type, 0)}
+            for r in result.ff_layout.assignments]}
     return {
+        "plan": plan,
         "options": options,
         "conflicts": find_conflicts(data, result.built_up_area_sqm),
         "suggestion": None if fits else suggest_rooms(data),
