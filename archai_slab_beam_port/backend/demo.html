@@ -5,34 +5,50 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ArchAI: plans and estimate</title>
 <style>
-:root{--navy:#16324f;--paper:#eef3f7;--card:#fff;--text:#1b2329;--line:#b9ccdb;--warn:#8a2f22;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--navy:#a9cbe8;--paper:#0f1b27;--card:#172635;--text:#e6edf3;--line:#34506a;--warn:#ffb4a6}}
-body{margin:0 auto;max-width:1000px;padding:24px;background:var(--paper);color:var(--text);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
-h1,h2{color:var(--navy);margin:24px 0 8px}
-form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;border:2px solid var(--navy);background:var(--card);padding:16px}
-label{display:grid;gap:4px}
-input,button{font:inherit;padding:8px;border:1px solid var(--line);background:var(--card);color:var(--text)}
-input{width:9em}
-button{background:var(--navy);color:var(--paper);cursor:pointer}
-#message{color:var(--warn);font-weight:600;white-space:pre-line}
+:root{--ink:#14324d;--accent:#1d6fa5;--bg:#eef3f7;--card:#fff;--text:#1b2329;--line:#c9d8e4;--soft:#e4eef6;--warn:#8a3b12;--warnbg:#fff1e6;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--ink:#b7d6ee;--accent:#7cc0ee;--bg:#0e1a26;--card:#162636;--text:#e6edf3;--line:#2f4a63;--soft:#1f364b;--warn:#ffc9a3;--warnbg:#3a2417}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1080px;padding:20px;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+header{background-color:#14324d;background-image:linear-gradient(#ffffff14 1px,transparent 1px),linear-gradient(90deg,#ffffff14 1px,transparent 1px);background-size:24px 24px;color:#fff;padding:28px 24px;border-radius:12px 12px 0 0}
+header h1{margin:0;color:#fff;font-size:2em}header p{margin:6px 0 0;max-width:60ch}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:0 0 12px 12px;padding:16px}
+h2{color:var(--ink);margin:28px 0 10px;font-size:1.2em}
+select,input,button{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}
+button{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600;cursor:pointer}
+button:disabled{opacity:.6}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.lang{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+progress{width:100%;height:6px;margin:10px 0;accent-color:var(--accent)}
+#chat{max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px}
+#chat p{margin:0;max-width:80%;align-self:flex-start;background:var(--soft);padding:9px 14px;border-radius:14px 14px 14px 3px}
+#chat p.you{align-self:flex-end;background:var(--accent);color:var(--bg);border-radius:14px 14px 3px 14px}
+#chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#chips button{background:var(--card);color:var(--accent);border-radius:20px;padding:5px 16px}
+#answer{display:flex;gap:8px;margin-top:10px}#reply{flex:1;min-width:0}
+details{margin-top:20px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+summary{cursor:pointer;font-weight:600;color:var(--ink)}
+#form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px;align-items:end}
+label{display:grid;gap:4px}#form input,#form select{width:100%}
+#go{width:100%;margin-top:14px;padding:13px}
+#message{white-space:pre-line;color:var(--warn);background:var(--warnbg);border-radius:8px;padding:12px 16px}#message:empty{display:none}
 .grid,#drawings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px}
-figure{margin:0;border:1px solid var(--line);background:#fff;color:#000;padding:8px}
-img{width:100%;height:auto}
-.scroll{overflow-x:auto}
+figure{margin:0;border:1px solid var(--line);border-radius:10px;background:#fff;color:#14202a;padding:12px}
+figcaption{font-weight:600}img{width:100%;height:auto;cursor:zoom-in}
+dialog{width:96vw;max-width:1200px;padding:8px;border:0;border-radius:10px;background:#fff}dialog img{cursor:zoom-out}
+.scroll{overflow-x:auto;border-radius:10px}
 table{width:100%;border-collapse:collapse;background:var(--card)}
-th,td{border:1px solid var(--line);padding:6px 10px;text-align:left}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left}th{background:var(--soft)}
 td.num{text-align:right;font-variant-numeric:tabular-nums}
-#chat p{margin:6px 0}#chat .you{text-align:right;font-weight:600}
-#total{font-size:1.6em;color:var(--navy)}
+#total{font-size:1.7em;font-weight:700;color:var(--ink);margin:0 0 10px}
 </style>
 </head>
 <body>
-<h1>ArchAI: floor plans and structural estimate</h1>
-<p>For a two-floor house in Ahmedabad with stilt parking. Preliminary only, using illustrative rates. Not for construction.</p>
-<label>Language <select id="language"><option value="en">English</option><option value="gu">ગુજરાતી</option><option value="hi">हिन्दी</option></select></label>
+<header><h1>ArchAI</h1><p>Tell me about your plot and family. For a two-floor house in Ahmedabad with stilt parking. Preliminary only, using illustrative rates. Not for construction.</p></header>
+<div class="panel"><div class="lang"><span id="count"></span><select id="language" aria-label="Language"><option value="en">English</option><option value="gu">ગુજરાતી</option><option value="hi">हिन्दी</option></select></div><progress id="progress" value="0" aria-label="Questions answered"></progress>
 <section id="chat" aria-live="polite"></section>
+<div id="chips"></div>
 <form id="answer"><input id="reply" autocomplete="off" aria-label="Your answer"><button>Send</button></form>
-<h2>Check your details, then generate</h2>
+</div>
+<details id="details"><summary>Check or edit your details</summary>
 <form id="form">
   <label>Plot width (m)<input name="width_m" type="number" min="6" max="40" step="0.1" value="18" required></label>
   <label>Plot length (m)<input name="length_m" type="number" min="6" max="40" step="0.1" value="12" required></label>
@@ -46,8 +62,9 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <label>Utility room<select name="utility"><option value="1">Yes</option><option value="0" selected>No</option></select></label>
   <label>Study<select name="study"><option value="1">Yes</option><option value="0" selected>No</option></select></label>
   <label>Storeroom<select name="store"><option value="1">Yes</option><option value="0" selected>No</option></select></label>
-  <button>Generate plans</button>
 </form>
+</details>
+<button id="go" form="form">Generate plans</button>
 <p id="message" role="status"></p>
 <div id="options"></div>
 <div id="drawings"></div>
@@ -71,7 +88,7 @@ function add(parent, tag, text, cls) {
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  const button = form.querySelector('button');
+  const button = document.getElementById('go');
   button.disabled = true;
   message.textContent = 'Generating plans…';
   drawings.replaceChildren();
@@ -203,6 +220,34 @@ document.getElementById('answer').addEventListener('submit', event => {
   }
   step++;
   say(step < fields.length ? words.ask[step] : words.done);
+});
+</script>
+<dialog id="zoom"><img alt=""></dialog>
+<script>
+const chips = document.getElementById('chips');
+function refresh() {
+  const total = fields.length;
+  document.getElementById('progress').max = total;
+  document.getElementById('progress').value = step;
+  document.getElementById('count').textContent = step < total ? 'Question ' + (step + 1) + ' of ' + total : 'All questions answered';
+  chat.scrollTop = chat.scrollHeight;
+  chips.replaceChildren();
+  const field = step < total && form.elements[fields[step]];
+  if (field && field.tagName === 'SELECT') {
+    for (const option of field.options) {
+      const chip = add(chips, 'button', option.textContent);
+      chip.type = 'button';
+      chip.onclick = () => { reply.value = option.value; document.getElementById('answer').requestSubmit(); const mine = chat.querySelectorAll('.you'); mine[mine.length - 1].textContent = option.textContent; };
+    }
+  }
+  if (step === total) document.getElementById('details').open = true;
+}
+new MutationObserver(refresh).observe(chat, {childList: true});
+refresh();
+const zoom = document.getElementById('zoom');
+document.addEventListener('click', event => {
+  if (zoom.open) zoom.close();
+  else if (event.target.matches('figure img')) { zoom.firstElementChild.src = event.target.src; zoom.showModal(); }
 });
 </script>
 </body>
