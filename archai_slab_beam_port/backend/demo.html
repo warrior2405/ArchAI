@@ -22,17 +22,22 @@ img{width:100%;height:auto}
 table{width:100%;border-collapse:collapse;background:var(--card)}
 th,td{border:1px solid var(--line);padding:6px 10px;text-align:left}
 td.num{text-align:right;font-variant-numeric:tabular-nums}
+#chat p{margin:6px 0}#chat .you{text-align:right;font-weight:600}
 #total{font-size:1.6em;color:var(--navy)}
 </style>
 </head>
 <body>
 <h1>ArchAI: floor plans and structural estimate</h1>
 <p>For a two-floor house in Ahmedabad with stilt parking. Preliminary only, using illustrative rates. Not for construction.</p>
+<section id="chat" aria-live="polite"></section>
+<form id="answer"><input id="reply" autocomplete="off" aria-label="Your answer"><button>Send</button></form>
+<h2>Check your details, then generate</h2>
 <form id="form">
   <label>Plot width (m)<input name="width_m" type="number" min="6" max="40" step="0.1" value="18" required></label>
   <label>Plot length (m)<input name="length_m" type="number" min="6" max="40" step="0.1" value="12" required></label>
   <label>Bedrooms<input name="bedrooms" type="number" min="1" max="5" value="3" required></label>
   <label>Bathrooms<input name="bathrooms" type="number" min="1" max="4" value="2" required></label>
+  <label>Budget (₹ lakh)<input name="budget" type="number" min="1" step="any" value="45" required></label>
   <button>Generate plans</button>
 </form>
 <p id="message" role="status"></p>
@@ -80,6 +85,11 @@ function show(data) {
     data.checks.filter(c => c.severity === 'HALT').forEach(c => notes.push(c.message));
   }
   if (unplaced) notes.unshift('Not all rooms fit, so the estimate is hidden. Try a larger plot or fewer rooms.');
+  const budget = Number(form.elements.budget.value) * 100000;
+  if (!unplaced && data.boq && data.boq.total_estimate_inr > 0.45 * budget) {
+    const share = Math.round(100 * data.boq.total_estimate_inr / budget);
+    notes.push('The structure alone would take ' + share + '% of your budget. Consider a smaller plan or a higher budget.');
+  }
   message.textContent = notes.join('\n');
 
   for (const [key, svg] of Object.entries(data.drawings)) {
@@ -105,6 +115,39 @@ function show(data) {
     add(row, 'td', rupees(item.amount_inr), 'num');
   }
 }
+
+const questions = [
+  ['width_m', 'How wide is your plot, in metres? (6 to 40)'],
+  ['length_m', 'How long is your plot, in metres? (6 to 40)'],
+  ['bedrooms', 'How many bedrooms do you need? (1 to 5)'],
+  ['bathrooms', 'How many bathrooms? (1 to 4)'],
+  ['budget', 'What is your total budget, in lakh rupees?']
+];
+const chat = document.getElementById('chat');
+const reply = document.getElementById('reply');
+let step = 0;
+const say = (text, cls) => add(chat, 'p', text, cls);
+say('Hello, I am ArchAI. ' + questions[0][1]);
+
+document.getElementById('answer').addEventListener('submit', event => {
+  event.preventDefault();
+  const text = reply.value.trim();
+  if (!text || step >= questions.length) return;
+  say(text, 'you');
+  reply.value = '';
+  const field = form.elements[questions[step][0]];
+  const match = text.match(/\d+(\.\d+)?/);
+  const previous = field.value;
+  field.value = match ? match[0] : '';
+  if (!match || !field.checkValidity()) {
+    field.value = previous;
+    say('I could not use that. ' + questions[step][1]);
+    return;
+  }
+  step++;
+  say(step < questions.length ? questions[step][1]
+    : 'Thank you. Check the details below, change anything that is wrong, then press Generate plans.');
+});
 </script>
 </body>
 </html>
