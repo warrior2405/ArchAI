@@ -17,7 +17,7 @@ window.editPlan = function (box, plan) {
     if (text) el.textContent = text;
     return el;
   };
-  html('h2', 'Edit the first floor');
+  html('h2', 'Edit the ' + plan.title.toLowerCase());
   html('p', 'Drag a room to move it. Drag its corner square to resize. To add a door or window, press its button and click near a wall; click it again to remove it. Red means it overlaps another room or is below the minimum size.');
   const svg = make(box, 'svg', {viewBox: `-1.4 -1.4 ${plan.width + 2.8} ${plan.length + 3}`, style: 'width:100%;background:#fff;touch-action:none;user-select:none;border-radius:10px'});
   let tool = null;
@@ -39,7 +39,7 @@ window.editPlan = function (box, plan) {
   const overlaps = (a, b) => a !== b && a.x < b.x + b.w - 0.05 && b.x < a.x + a.w - 0.05 && a.y < b.y + b.h - 0.05 && b.y < a.y + a.h - 0.05;
 
   const INK = '#343b52', THIN = 0.025;
-  const names = {master_bedroom: 'Master bedroom', bedroom: 'Bedroom', living: 'Living room', kitchen: 'Kitchen', dining: 'Dining room', bathroom: 'Bath', staircase: 'Stairs', pooja: 'Pooja', study: 'Study', utility: 'Utility', store: 'Store'};
+  const names = {master_bedroom: 'Master bedroom', bedroom: 'Bedroom', living: 'Living room', kitchen: 'Kitchen', dining: 'Dining room', bathroom: 'Bath', staircase: 'Stairs', pooja: 'Pooja', study: 'Study', utility: 'Utility', store: 'Store', passage: 'Passage', lobby: 'Lobby', garage: 'Garage', parking: 'Stilt parking'};
 
   // Starting doors and windows: a door on the inner wall, a window on one outer wall
   rooms.forEach(r => {
@@ -62,6 +62,7 @@ window.editPlan = function (box, plan) {
     pooja: [['r', .2, .08, .6, .2], ['c', .42, .12, .16, .1]],
     utility: [['r', .08, .08, .4, .22], ['c', .16, .11, .24, .15], ['r', .52, .08, .4, .22]],
     store: [['r', .05, .05, .9, .14], ['r', .05, .25, .9, .14]],
+    garage: [['r', .15, .2, .7, .6], ['r', .25, .38, .5, .25]],
     staircase: Array.from({length: 10}, (_, i) => ['r', 0, .08 + i * .08, 1, .08])
   };
 
@@ -83,7 +84,7 @@ window.editPlan = function (box, plan) {
         if (shape === 'r') make(svg, 'rect', {x, y, width: w, height: h, rx: 0.04, ...look});
         else make(svg, 'ellipse', {cx: x + w / 2, cy: y + h / 2, rx: w / 2, ry: h / 2, ...look});
       }
-      const size = Math.min(0.28, r.w / 7), y = r.y + r.h * 0.78;
+      const size = Math.min(0.28, r.w / 7), y = r.y + r.h * (r.name === 'passage' ? 0.45 : 0.78);
       text(r.x + r.w / 2, y, names[r.name] || r.name, size, {'font-weight': 'bold'});
       text(r.x + r.w / 2, y + size * 1.2, (r.w * r.h).toFixed(2) + ' m²', size * 0.85, {fill: '#7b849c'});
     });
@@ -119,7 +120,7 @@ window.editPlan = function (box, plan) {
 
     const base = plan.length + 0.75;
     line(0, base - 0.25, plan.width, base - 0.25, '#b9c0cf');
-    text(0, base + 0.15, 'ArchAI house - First floor', 0.32, {'text-anchor': 'start', 'font-weight': 'bold'});
+    text(0, base + 0.15, 'ArchAI house - ' + plan.title, 0.32, {'text-anchor': 'start', 'font-weight': 'bold'});
     text(0, base + 0.5, `Room area ${total.toFixed(2)} m² - Preliminary, not for construction`, 0.22, {'text-anchor': 'start'});
     line(plan.width - 2, base + 0.2, plan.width, base + 0.2, INK, 0.08);
     text(plan.width - 1, base + 0.55, 'Scale bar: 2 m', 0.22);
@@ -167,7 +168,7 @@ window.editPlan = function (box, plan) {
   download.onclick = () => {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], {type: 'image/svg+xml'}));
-    link.download = 'archai-first-floor.svg';
+    link.download = 'archai-' + plan.title.toLowerCase().replace(' ', '-') + '.svg';
     link.click();
   };
   draw();

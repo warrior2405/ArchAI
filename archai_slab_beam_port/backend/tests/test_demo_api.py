@@ -27,12 +27,20 @@ def test_home_page_loads():
     assert client.get("/").status_code == 200
 
 
-def test_suggests_rooms_that_fit():
-    body = {"width_m": 15, "length_m": 10, "bedrooms": 2, "bathrooms": 2}
-    suggestion = client.post("/generate", json=body).json()["suggestion"]
-    assert suggestion
-    retry = client.post("/generate", json={**body, **suggestion}).json()
-    assert retry["boq"] is not None
+def test_two_floors_when_rooms_do_not_fit_upstairs():
+    body = {"width_m": 15, "length_m": 14, "bedrooms": 4, "bathrooms": 3, "study": 1, "pooja": 1}
+    data = client.post("/generate", json=body).json()
+    floors = data["plan"]["floors"]
+    assert [f["title"] for f in floors] == ["Ground floor", "First floor"]
+    assert not data["plan"]["stilt"] and data["boq"]
+    names = [r["name"] for f in floors for r in f["rooms"]]
+    assert names.count("bedroom") + names.count("master_bedroom") == 4
+    for floor in floors:  # no two rooms overlap
+        rooms = floor["rooms"]
+        for i, a in enumerate(rooms):
+            for b in rooms[i + 1:]:
+                assert min(a["x"] + a["w"], b["x"] + b["w"]) - max(a["x"], b["x"]) < 0.01 or \
+                    min(a["y"] + a["h"], b["y"] + b["h"]) - max(a["y"], b["y"]) < 0.01
 
 
 def test_no_suggestion_when_rooms_already_fit():
@@ -69,6 +77,15 @@ def test_all_questions_are_served():
 
 def test_editor_gets_room_coordinates():
     plan = client.post("/generate", json={}).json()["plan"]
-    assert plan["rooms"]
-    assert all(r["x"] >= -0.01 and r["x"] + r["w"] <= plan["width"] + 0.01 for r in plan["rooms"])
+    rooms = [r for f in plan["floors"] for r in f["rooms"]]
+    assert rooms
+    assert all(r["x"] >= -0.01 and r["x"] + r["w"] <= plan["width"] + 0.01 for r in rooms)
     assert client.get("/editor.js").status_code == 200
+
+
+def test_small_rooms_stay_small():
+    body = {"width_m": 15, "length_m": 14, "bedrooms": 4, "bathrooms": 3, "pooja": 1}
+    floors = client.post("/generate", json=body).json()["plan"]["floors"]
+    for room in (r for f in floors for r in f["rooms"]):
+        if room["name"] in ("bathroom", "pooja"):
+            assert room["w"] * room["h"] <= 7
